@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here.
 
+## 1.2.1
+
+### Fixed
+- Equals after a new number or decimal now starts an independent calculation (`2 + 3 = 5`, then `7 =` gives `7`, not `8`). Repeated Equals with no new input still repeats the last operation.
+- Memory persistence is atomic (temp file + in-place replace), so an interrupted write can no longer corrupt the saved file.
+- A corrupted or unreadable memory file is reported instead of being silently treated as empty, and is never silently overwritten; saving stays blocked until the file is fixed.
+
+### Tests
+- Added engine regression tests for the Equals-after-new-input state (`CalcCore.Tests`).
+- Added a new `WindowsFormsApp1.Tests` project with 11 `MemoryStore` tests (load states, atomic save, corruption handling, temp cleanup).
+
 ## 1.2.0
 
 ### Changed
