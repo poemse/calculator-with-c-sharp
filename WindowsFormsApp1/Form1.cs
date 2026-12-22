@@ -19,6 +19,8 @@ namespace WindowsFormsApp1
 
         // Saved ("note") values, persisted to a JSON file.
         private readonly List<string> _memory = new List<string>();
+        private readonly MemoryStore _memoryStore = new MemoryStore();
+        private bool _memoryPersistBlocked = false;
 
         // ---- theme ----
         private const float DisplayBaseSize = 34f;
@@ -42,7 +44,26 @@ namespace WindowsFormsApp1
             lblHistory.Text = "";
             SetDisplay(_engine.Display);
 
-            _memory = MemoryStore.Load();
+            MemoryLoadResult load = _memoryStore.Load();
+            if (load.Status == MemoryLoadStatus.Missing || load.Status == MemoryLoadStatus.Ok)
+            {
+                _memory = load.Items;
+            }
+            else
+            {
+                // Corrupt or unreadable file: keep it intact, work with an empty
+                // list, and block persistence so the bad file is never overwritten.
+                _memory = new List<string>();
+                _memoryPersistBlocked = true;
+                MessageBox.Show(this,
+                    "The saved-memory file could not be read and has been left unchanged:\n" +
+                    load.Error +
+                    "\n\nSaving new items is disabled to avoid overwriting it. " +
+                    "Fix or remove the file (then restart) to re-enable saving.",
+                    "Memory file problem",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
             RenderMemory();
             memoryFlow.SizeChanged += (s, e) => UpdateMemoryWidths();
 
@@ -210,6 +231,17 @@ namespace WindowsFormsApp1
             if (_engine.HasError)
                 return;
 
+            if (_memoryPersistBlocked)
+            {
+                MessageBox.Show(this,
+                    "Saving is disabled because the memory file is corrupt or unreadable. " +
+                    "The existing file was not overwritten.",
+                    "Memory file problem",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
             string value = lblDisplay.Text;
             if (string.IsNullOrEmpty(value))
                 return;
@@ -217,7 +249,7 @@ namespace WindowsFormsApp1
             _memory.Add(value);
             try
             {
-                MemoryStore.Save(_memory);
+                _memoryStore.Save(_memory);
             }
             catch (Exception ex)
             {
@@ -232,10 +264,13 @@ namespace WindowsFormsApp1
             if (index < 0 || index >= _memory.Count)
                 return;
 
+            if (_memoryPersistBlocked)
+                return;
+
             _memory.RemoveAt(index);
             try
             {
-                MemoryStore.Save(_memory);
+                _memoryStore.Save(_memory);
             }
             catch (Exception ex)
             {
