@@ -12,7 +12,8 @@ namespace CalcCore
         Add,
         Subtract,
         Multiply,
-        Divide
+        Divide,
+        Modulo
     }
 
     /// <summary>
@@ -196,6 +197,49 @@ namespace CalcCore
                 Display = "-" + Display;
         }
 
+        // Percent (Windows-style):
+        //  - with a pending + or -:  A + B%  ->  B percent of A  (100 - 10% = 90)
+        //  - otherwise (standalone, or pending * /):  B%  ->  B / 100  (25% = 0.25)
+        public void Percent()
+        {
+            if (HasError)
+            {
+                Clear();
+                return;
+            }
+
+            double current = ParseDisplay();
+            double v;
+            if (_pending == CalcOp.Add || _pending == CalcOp.Subtract)
+                v = _accumulator * current / 100.0;
+            else
+                v = current / 100.0;
+
+            if (double.IsNaN(v) || double.IsInfinity(v))
+            {
+                SetError("Invalid input");
+                return;
+            }
+
+            Display = Format(v);
+            _startNewEntry = false;
+        }
+
+        // Recall loads a previously saved value as the current entry (validated).
+        public void Recall(string value)
+        {
+            if (HasError)
+                Clear();
+
+            if (!string.IsNullOrEmpty(value) &&
+                double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) &&
+                !double.IsNaN(v) && !double.IsInfinity(v))
+            {
+                Display = Format(v);
+                _startNewEntry = true;
+            }
+        }
+
         private double ParseDisplay()
         {
             if (double.TryParse(Display, NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
@@ -224,6 +268,15 @@ namespace CalcCore
                         return false;
                     }
                     result = a / b;
+                    break;
+                case CalcOp.Modulo:
+                    if (b == 0)
+                    {
+                        SetError("Cannot divide by zero");
+                        result = 0;
+                        return false;
+                    }
+                    result = a % b;
                     break;
                 default:
                     result = a;

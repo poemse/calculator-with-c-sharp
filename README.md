@@ -4,17 +4,31 @@ A modern, dark-themed desktop calculator written in C# on **.NET 8 WinForms**.
 
 **Read this in:** English | [فارسی](README-fa.md)
 
-![theme](assets/screenshots/calculator.png)
+Article (فارسی): [poemse.com/advanced-calculator-calculator-code-in-c](https://poemse.com/advanced-calculator-calculator-code-in-c/)
+
+![calculator](assets/screenshots/calculator.png)
+![result](assets/screenshots/result.png)
+![memory](assets/screenshots/memory.png)
 
 ## Features
 
-- Basic operations: add, subtract, multiply, divide
-- Decimal point, sign toggle (+/-), backspace, clear
+- Operations: add, subtract, multiply, divide, **modulo (MOD)**
+- **Percent (%)** in Windows style: `100 - 10%` = 90, `100 + 10%` = 110, `100 * 10%` = 10, standalone `25%` = 0.25
+- Sign toggle (±), backspace (⌫), clear (C) and clear-entry (CE)
+- **Memory panel** on the right: save the current value, recall it by clicking, delete any entry; saved items persist to a JSON file across restarts
 - Windows 11-style dark UI with rounded keys and an auto-fitting display
-- Full keyboard support: numpad and top-row digits, operators, `Enter` (equals), `Backspace`, `Esc` (clear), `F9` (sign)
+- Full keyboard support: numpad and top-row digits, operators (including `Shift` combinations), `Enter`/`=` (equals), `Backspace` (⌫), `Delete` (CE), `Esc` (clear), `F9` (sign)
 - Locale-independent math (parsing/formatting with `InvariantCulture`, so the `.` key works on any regional setting)
 - Division-by-zero and overflow handled gracefully (no crash, no `Infinity` leaking into the display)
 - Clean separation between UI and logic, with unit tests
+
+## Memory file location
+
+Saved values are stored at:
+
+```
+%LOCALAPPDATA%\CallCulator\memory.json
+```
 
 ## Project structure
 
@@ -39,7 +53,12 @@ dotnet run --project WindowsFormsApp1
 
 ## Not implemented yet
 
-The `MOD`, `%`, and `S` (save) keys are intentionally present but disabled. They are honest placeholders for future work, not broken features.
+None of the visible keys are currently disabled; all of them work.
+
+## Tips
+
+- **C vs CE:** `C` clears everything (value, pending operator and the history line). `CE` clears only the number you are currently typing, keeping the running calculation.
+- **History line:** the top line is display-only and never affects the result. It auto-clears when you start a new number after `=`. You can also double-click it to clear it at any time.
 
 ## Changelog
 

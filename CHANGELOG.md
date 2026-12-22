@@ -2,6 +2,32 @@
 
 All notable changes to this project are documented here.
 
+## 1.2.0
+
+### Changed
+- Percent is now Windows-style: `100 - 10%` = 90, `100 + 10%` = 110, `100 * 10%` = 10, standalone `25%` = 0.25 (previously plain divide-by-100 gave `100 - 10%` = 99.9).
+
+### Fixed
+- The history line no longer lingers after `=` when you start a new number; it clears automatically.
+- You can double-click the history line to clear it at any time (it is display-only and never affects results).
+
+## 1.1.0
+
+New features on top of 1.0.0.
+
+### Added
+- `MOD` (modulo) operator with divide-by-zero handling.
+- `%` (percent) as divide-current-entry-by-100.
+- `±` (sign), `⌫` (backspace) and `CE` (clear entry) keys added to the grid.
+- Memory ("note") panel on the right: save the current value, click an item to recall it into the display, and delete any item.
+- Persistence: saved values are written to `%LOCALAPPDATA%\CallCulator\memory.json` and reloaded on startup.
+- Engine methods `Percent()`, `Recall()`, and `CalcOp.Modulo`, covered by unit tests (45 total).
+- Keyboard: `Shift+5` for `%`, `Delete` for `CE`.
+
+### Changed
+- Button grid is now 6 rows x 4 columns; `=` spans two columns.
+- Display area enlarged and the auto-fit now constrains both width and height (fixes clipped numbers).
+
 ## 1.0.0
 
 Modernization pass over the original `WindowsFormsApp1` calculator.

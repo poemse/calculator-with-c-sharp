@@ -191,5 +191,128 @@ namespace CalcCore.Tests
             Assert.False(e.HasError);
             Assert.Equal("7", e.Display);
         }
+
+        // ---- Percent (divide current entry by 100) ----
+        [Theory]
+        [InlineData("25", "0.25")]
+        [InlineData("200", "2")]
+        [InlineData("0.5", "0.005")]
+        [InlineData("1", "0.01")]
+        public void Percent_DividesBy100(string input, string expected)
+        {
+            var e = new CalculatorEngine();
+            Type(e, input);
+            e.Percent();
+            Assert.Equal(expected, e.Display);
+        }
+
+        [Fact]
+        public void Percent_ThenOperator_UsesResult()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "50"); e.Percent();          // 0.5 (no pending op -> /100)
+            e.PressOperator(CalcOp.Multiply);
+            Type(e, "10"); e.PressEquals();       // 0.5 * 10 = 5
+            Assert.Equal("5", e.Display);
+        }
+
+        // Windows-style percent with a pending operator
+        [Theory]
+        [InlineData(CalcOp.Subtract, "100", "10", "90")]   // 100 - 10% = 90
+        [InlineData(CalcOp.Add, "100", "10", "110")]       // 100 + 10% = 110
+        [InlineData(CalcOp.Multiply, "100", "10", "10")]   // 100 * 10% = 10
+        [InlineData(CalcOp.Divide, "200", "10", "2000")]   // 200 / 10% = 2000
+        public void Percent_ContextAware(CalcOp op, string a, string b, string expected)
+        {
+            var e = new CalculatorEngine();
+            Type(e, a); e.PressOperator(op);
+            Type(e, b); e.Percent();
+            e.PressEquals();
+            Assert.Equal(expected, e.Display);
+        }
+
+        // ---- Modulo ----
+        [Theory]
+        [InlineData("10", "3", "1")]
+        [InlineData("7", "2", "1")]
+        [InlineData("9", "3", "0")]
+        [InlineData("100", "7", "2")]
+        public void Modulo_ReturnsRemainder(string l, string r, string expected)
+        {
+            Assert.Equal(expected, Run(l, CalcOp.Modulo, r).Display);
+        }
+
+        [Fact]
+        public void Modulo_NegativeDividend_KeepsSign()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "7"); e.Negate();             // -7
+            e.PressOperator(CalcOp.Modulo);
+            Type(e, "3"); e.PressEquals();        // -7 mod 3 = -1
+            Assert.Equal("-1", e.Display);
+        }
+
+        [Fact]
+        public void Modulo_ByZero_SetsError()
+        {
+            var e = Run("8", CalcOp.Modulo, "0");
+            Assert.True(e.HasError);
+            Assert.Equal("Cannot divide by zero", e.Display);
+        }
+
+        [Fact]
+        public void Modulo_Chained()
+        {
+            // 10 mod 3 = 1, then + 1 = 2
+            var e = new CalculatorEngine();
+            Type(e, "10"); e.PressOperator(CalcOp.Modulo);
+            Type(e, "3"); e.PressEquals();
+            Assert.Equal("1", e.Display);
+            e.PressOperator(CalcOp.Add);
+            Type(e, "1"); e.PressEquals();
+            Assert.Equal("2", e.Display);
+        }
+
+        [Fact]
+        public void ClearEntry_ResetsDisplayOnly()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "2"); e.PressOperator(CalcOp.Add);
+            Type(e, "9"); e.ClearEntry();
+            Assert.Equal("0", e.Display);
+            Type(e, "3"); e.PressEquals();
+            Assert.Equal("5", e.Display);
+        }
+
+        // ---- Recall (memory load) ----
+        [Theory]
+        [InlineData("42", "42")]
+        [InlineData("-3.5", "-3.5")]
+        [InlineData("0.25", "0.25")]
+        public void Recall_LoadsValidValue(string value, string expected)
+        {
+            var e = new CalculatorEngine();
+            e.Recall(value);
+            Assert.Equal(expected, e.Display);
+        }
+
+        [Fact]
+        public void Recall_InvalidValue_Ignored()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "7");
+            e.Recall("not a number");
+            Assert.Equal("7", e.Display);
+        }
+
+        [Fact]
+        public void Recall_ThenOperator_UsesValue()
+        {
+            var e = new CalculatorEngine();
+            e.Recall("10");
+            e.PressOperator(CalcOp.Multiply);
+            Type(e, "5"); e.PressEquals();
+            Assert.Equal("50", e.Display);
+        }
     }
 }

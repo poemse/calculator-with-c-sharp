@@ -17,14 +17,17 @@ namespace WindowsFormsApp1
         private bool _awaitingOperand = false;
         private bool _justEqualled = false;
 
+        // Saved ("note") values, persisted to a JSON file.
+        private readonly List<string> _memory = new List<string>();
+
         // ---- theme ----
-        private const float DisplayBaseSize = 42f;
+        private const float DisplayBaseSize = 34f;
         private static readonly Color BgForm = Color.FromArgb(0x20, 0x20, 0x20);
         private static readonly Color BgDigit = Color.FromArgb(0x3B, 0x3B, 0x3B);
         private static readonly Color BgOperator = Color.FromArgb(0x32, 0x32, 0x32);
         private static readonly Color BgFunction = Color.FromArgb(0x2D, 0x2D, 0x2D);
         private static readonly Color BgEquals = Color.FromArgb(0x00, 0x67, 0xC0);
-        private static readonly Color BgDisabled = Color.FromArgb(0x2A, 0x2A, 0x2A);
+        private static readonly Color BgDelete = Color.FromArgb(0xB0, 0x3A, 0x3A);
         private static readonly Color BgFlash = Color.FromArgb(0x5A, 0x8D, 0xC2);
         private static readonly Color FgNormal = Color.White;
         private static readonly Color FgHistory = Color.FromArgb(0x9A, 0x9A, 0x9A);
@@ -38,6 +41,21 @@ namespace WindowsFormsApp1
             ApplyTheme();
             lblHistory.Text = "";
             SetDisplay(_engine.Display);
+
+            _memory = MemoryStore.Load();
+            RenderMemory();
+            memoryFlow.SizeChanged += (s, e) => UpdateMemoryWidths();
+
+            // The top history line is display-only (it never affects results).
+            // Double-click clears it without touching the current calculation.
+            lblHistory.Cursor = Cursors.Hand;
+            lblHistory.DoubleClick += (s, e) =>
+            {
+                _expression = "";
+                lblHistory.Text = "";
+            };
+            ToolTip tip = new ToolTip();
+            tip.SetToolTip(lblHistory, "دابل‌کلیک = پاک‌کردن این خط");
         }
 
         // ---------------- core actions (shared by mouse clicks and keyboard) ----------------
@@ -47,6 +65,7 @@ namespace WindowsFormsApp1
             {
                 _expression = "";
                 _justEqualled = false;
+                lblHistory.Text = "";
             }
             _awaitingOperand = false;
             _engine.PressDigit(d);
@@ -59,6 +78,7 @@ namespace WindowsFormsApp1
             {
                 _expression = "";
                 _justEqualled = false;
+                lblHistory.Text = "";
             }
             _awaitingOperand = false;
             _engine.PressDecimal();
@@ -120,6 +140,18 @@ namespace WindowsFormsApp1
             lblHistory.Text = "";
         }
 
+        private void DoClearEntry()
+        {
+            if (_justEqualled)
+            {
+                _expression = "";
+                _justEqualled = false;
+            }
+            _engine.ClearEntry();
+            _awaitingOperand = false;
+            SetDisplay(_engine.Display);
+        }
+
         private void DoBackspace()
         {
             if (_justEqualled)
@@ -131,6 +163,13 @@ namespace WindowsFormsApp1
         private void DoNegate()
         {
             _engine.Negate();
+            SetDisplay(_engine.Display);
+        }
+
+        private void DoPercent()
+        {
+            _engine.Percent();
+            _awaitingOperand = false;
             SetDisplay(_engine.Display);
         }
 
@@ -157,17 +196,137 @@ namespace WindowsFormsApp1
         private void btnSubtract_Click(object sender, EventArgs e) => DoOperator(CalcOp.Subtract, "\u2212");
         private void btnMultiply_Click(object sender, EventArgs e) => DoOperator(CalcOp.Multiply, "\u00D7");
         private void btnDivide_Click(object sender, EventArgs e) => DoOperator(CalcOp.Divide, "\u00F7");
+        private void btnMod_Click(object sender, EventArgs e) => DoOperator(CalcOp.Modulo, "mod");
+        private void btnPercent_Click(object sender, EventArgs e) => DoPercent();
         private void btnClear_Click(object sender, EventArgs e) => DoClear();
+        private void btnCE_Click(object sender, EventArgs e) => DoClearEntry();
+        private void btnBack_Click(object sender, EventArgs e) => DoBackspace();
+        private void btnSign_Click(object sender, EventArgs e) => DoNegate();
+        private void btnSave_Click(object sender, EventArgs e) => DoSave();
 
-        // Not implemented yet (deferred by user's decision) -> honestly disabled.
-        private void btnPercent_Click(object sender, EventArgs e) { }
-        private void btnMod_Click(object sender, EventArgs e) { }
-        private void btnSave_Click(object sender, EventArgs e) { }
+        // ---------------- memory ("note") ----------------
+        private void DoSave()
+        {
+            if (_engine.HasError)
+                return;
+
+            string value = lblDisplay.Text;
+            if (string.IsNullOrEmpty(value))
+                return;
+
+            _memory.Add(value);
+            try
+            {
+                MemoryStore.Save(_memory);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Could not save to the memory file:\n" + ex.Message,
+                    "Save failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            RenderMemory();
+        }
+
+        private void RemoveMemory(int index)
+        {
+            if (index < 0 || index >= _memory.Count)
+                return;
+
+            _memory.RemoveAt(index);
+            try
+            {
+                MemoryStore.Save(_memory);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Could not update the memory file:\n" + ex.Message,
+                    "Save failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            RenderMemory();
+        }
+
+        private void RecallValue(string value)
+        {
+            _engine.Recall(value);
+            _awaitingOperand = false;
+            _justEqualled = false;
+            SetDisplay(_engine.Display);
+        }
+
+        private void RenderMemory()
+        {
+            memoryFlow.SuspendLayout();
+            foreach (Control c in memoryFlow.Controls)
+                c.Dispose();
+            memoryFlow.Controls.Clear();
+
+            for (int i = 0; i < _memory.Count; i++)
+                AddMemoryRow(i, _memory[i]);
+
+            memoryFlow.ResumeLayout();
+            UpdateMemoryWidths();
+        }
+
+        private void AddMemoryRow(int index, string value)
+        {
+            TableLayoutPanel row = new TableLayoutPanel();
+            row.ColumnCount = 2;
+            row.RowCount = 1;
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34F));
+            row.Height = 34;
+            row.Margin = new Padding(0, 0, 0, 4);
+            row.BackColor = BgDigit;
+
+            Button val = new Button();
+            val.Text = value;
+            val.Dock = DockStyle.Fill;
+            val.FlatStyle = FlatStyle.Flat;
+            val.FlatAppearance.BorderSize = 0;
+            val.BackColor = BgDigit;
+            val.ForeColor = FgNormal;
+            val.Font = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Point);
+            val.TextAlign = ContentAlignment.MiddleLeft;
+            val.Margin = new Padding(0);
+            val.Padding = new Padding(8, 0, 0, 0);
+            val.TabStop = false;
+            val.Cursor = Cursors.Hand;
+            string captured = value;
+            val.Click += (s, e) => RecallValue(captured);
+            val.FlatAppearance.MouseOverBackColor = Lighten(BgDigit, 18);
+
+            Button del = new Button();
+            del.Text = "\u00D7";
+            del.Dock = DockStyle.Fill;
+            del.FlatStyle = FlatStyle.Flat;
+            del.FlatAppearance.BorderSize = 0;
+            del.BackColor = BgDelete;
+            del.ForeColor = FgNormal;
+            del.Font = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Point);
+            del.Margin = new Padding(0);
+            del.TabStop = false;
+            del.Cursor = Cursors.Hand;
+            int idx = index;
+            del.Click += (s, e) => RemoveMemory(idx);
+            del.FlatAppearance.MouseOverBackColor = Lighten(BgDelete, 18);
+
+            row.Controls.Add(val, 0, 0);
+            row.Controls.Add(del, 1, 0);
+            memoryFlow.Controls.Add(row);
+        }
+
+        private void UpdateMemoryWidths()
+        {
+            int w = memoryFlow.ClientSize.Width - 2;
+            if (w < 40)
+                w = 40;
+            foreach (Control c in memoryFlow.Controls)
+                c.Width = w;
+        }
 
         // ---------------- keyboard ----------------
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            // Let system shortcuts (Ctrl/Alt combos) through untouched.
             if ((keyData & (Keys.Control | Keys.Alt)) != 0)
                 return base.ProcessCmdKey(ref msg, keyData);
 
@@ -176,7 +335,6 @@ namespace WindowsFormsApp1
 
             switch (k)
             {
-                // digits: numpad and top row
                 case Keys.NumPad0: Press(btnDigit0, () => DoDigit('0')); return true;
                 case Keys.NumPad1: Press(btnDigit1, () => DoDigit('1')); return true;
                 case Keys.NumPad2: Press(btnDigit2, () => DoDigit('2')); return true;
@@ -192,26 +350,25 @@ namespace WindowsFormsApp1
                 case Keys.D2: Press(btnDigit2, () => DoDigit('2')); return true;
                 case Keys.D3: Press(btnDigit3, () => DoDigit('3')); return true;
                 case Keys.D4: Press(btnDigit4, () => DoDigit('4')); return true;
-                case Keys.D5: Press(btnDigit5, () => DoDigit('5')); return true;
                 case Keys.D6: Press(btnDigit6, () => DoDigit('6')); return true;
                 case Keys.D7: Press(btnDigit7, () => DoDigit('7')); return true;
                 case Keys.D9: Press(btnDigit9, () => DoDigit('9')); return true;
-                // top-row "8" is "*" when Shift is held
+                case Keys.D5:
+                    if (shift) Press(btnPercent, DoPercent);            // "%" = Shift+5
+                    else Press(btnDigit5, () => DoDigit('5'));
+                    return true;
                 case Keys.D8:
-                    if (shift) Press(btnMultiply, () => DoOperator(CalcOp.Multiply, "\u00D7"));
+                    if (shift) Press(btnMultiply, () => DoOperator(CalcOp.Multiply, "\u00D7")); // "*"
                     else Press(btnDigit8, () => DoDigit('8'));
                     return true;
 
-                // decimal point
                 case Keys.Decimal: Press(btnDecimal, DoDecimal); return true;
                 case Keys.OemPeriod: Press(btnDecimal, DoDecimal); return true;
 
-                // operators
                 case Keys.Add: Press(btnAdd, () => DoOperator(CalcOp.Add, "+")); return true;
-                // top-row: "=" (no shift) -> equals, "+" (shift) -> add
                 case Keys.Oemplus:
-                    if (shift) Press(btnAdd, () => DoOperator(CalcOp.Add, "+"));
-                    else Press(btnEquals, DoEquals);
+                    if (shift) Press(btnAdd, () => DoOperator(CalcOp.Add, "+")); // "+"
+                    else Press(btnEquals, DoEquals);                              // "="
                     return true;
                 case Keys.Subtract: Press(btnSubtract, () => DoOperator(CalcOp.Subtract, "\u2212")); return true;
                 case Keys.OemMinus: Press(btnSubtract, () => DoOperator(CalcOp.Subtract, "\u2212")); return true;
@@ -219,17 +376,16 @@ namespace WindowsFormsApp1
                 case Keys.Divide: Press(btnDivide, () => DoOperator(CalcOp.Divide, "\u00F7")); return true;
                 case Keys.OemQuestion: Press(btnDivide, () => DoOperator(CalcOp.Divide, "\u00F7")); return true;
 
-                // equals / clear / edit
                 case Keys.Return: Press(btnEquals, DoEquals); return true;
                 case Keys.Escape: Press(btnClear, DoClear); return true;
-                case Keys.Back: DoBackspace(); return true;
-                case Keys.F9: DoNegate(); return true;
+                case Keys.Back: Press(btnBack, DoBackspace); return true;
+                case Keys.Delete: Press(btnCE, DoClearEntry); return true;
+                case Keys.F9: Press(btnSign, DoNegate); return true;
 
                 default: return base.ProcessCmdKey(ref msg, keyData);
             }
         }
 
-        // Runs an action and gives a brief, non-blocking color flash on the button.
         private void Press(Button b, Action action)
         {
             action();
@@ -266,12 +422,14 @@ namespace WindowsFormsApp1
 
             float size = DisplayBaseSize;
             string text = lblDisplay.Text;
+            int availW = lblDisplay.ClientSize.Width - 4;
+            int availH = lblDisplay.ClientSize.Height;
             while (size > 12f)
             {
                 using (Font f = new Font(lblDisplay.Font.FontFamily, size, lblDisplay.Font.Style, lblDisplay.Font.Unit))
                 {
                     Size measured = TextRenderer.MeasureText(text, f);
-                    if (measured.Width <= lblDisplay.ClientSize.Width - 4)
+                    if (measured.Width <= availW && measured.Height <= availH)
                         break;
                 }
                 size -= 1f;
@@ -290,6 +448,7 @@ namespace WindowsFormsApp1
         {
             lblDisplay.Font = new Font("Segoe UI", DisplayBaseSize, FontStyle.Regular, GraphicsUnit.Point);
             lblHistory.Font = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Point);
+            memoryHeader.Font = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Point);
             foreach (Control c in buttonPanel.Controls)
             {
                 c.Font = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Point);
@@ -300,9 +459,11 @@ namespace WindowsFormsApp1
         {
             BackColor = BgForm;
             ForeColor = FgNormal;
+            outer.BackColor = Color.Transparent;
             root.BackColor = Color.Transparent;
             displayPanel.BackColor = Color.Transparent;
             buttonPanel.BackColor = Color.Transparent;
+            memoryPanel.BackColor = Color.Transparent;
 
             lblDisplay.ForeColor = FgNormal;
             lblDisplay.BackColor = Color.Transparent;
@@ -315,6 +476,10 @@ namespace WindowsFormsApp1
                 btnDigit5, btnDigit6, btnDigit7, btnDigit8, btnDigit9, btnDecimal
             };
             HashSet<Button> operators = new HashSet<Button> { btnAdd, btnSubtract, btnMultiply, btnDivide };
+            HashSet<Button> functions = new HashSet<Button>
+            {
+                btnPercent, btnMod, btnSave, btnClear, btnCE, btnBack, btnSign
+            };
 
             foreach (Control c in buttonPanel.Controls)
             {
@@ -329,30 +494,24 @@ namespace WindowsFormsApp1
                 if (b == btnEquals) bg = BgEquals;
                 else if (operators.Contains(b)) bg = BgOperator;
                 else if (digits.Contains(b)) bg = BgDigit;
-                else bg = BgFunction; // MOD, %, S, C
+                else bg = BgFunction; // MOD, %, S, C, CE, back, sign
 
                 b.BackColor = bg;
                 b.ForeColor = FgNormal;
                 b.FlatAppearance.MouseOverBackColor = Lighten(bg, 18);
                 b.FlatAppearance.MouseDownBackColor = Lighten(bg, 30);
+                b.Cursor = Cursors.Hand;
 
-                bool disabled = (b == btnMod || b == btnPercent || b == btnSave);
-                if (disabled)
-                {
-                    b.BackColor = BgDisabled;
-                    b.Enabled = false;
-                    b.Cursor = Cursors.Default;
-                }
-                else
-                {
-                    _baseColor[b] = bg;
-                    b.Cursor = Cursors.Hand;
-                }
+                _baseColor[b] = bg;
 
                 EventHandler round = (s, e) => RoundControl(b, 10);
                 b.SizeChanged += round;
                 RoundControl(b, 10);
             }
+
+            memoryHeader.ForeColor = FgHistory;
+            memoryHeader.BackColor = Color.Transparent;
+            memoryFlow.BackColor = Color.Transparent;
 
             lblDisplay.SizeChanged += (s, e) => AutoFitDisplay();
         }
