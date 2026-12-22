@@ -1,430 +1,391 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Diagnostics;
 using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using static System.Windows.Forms.LinkLabel;
-//using poemse.com;
-//poemse.com/2020/11/30/%d9%85%d8%a7%d8%b4%db%8c%d9%86-%d8%ad%d8%b3%d8%a7%d8%a8-c-%d9%be%db%8c%d8%b4%d8%b1%d9%81%d8%aa%d9%87-%d8%a8%d8%ae%d8%b4-1/  
-// test net- v1
-//hi bro 
-
+using CalcCore;
 
 namespace WindowsFormsApp1
 {
     public partial class frmMain : Form
     {
+        // All numeric logic lives in the testable CalcCore.CalculatorEngine.
+        private readonly CalculatorEngine _engine = new CalculatorEngine();
+
+        // Cosmetic running-expression line (lblHistory).
+        private string _expression = "";
+        private bool _awaitingOperand = false;
+        private bool _justEqualled = false;
+
+        // ---- theme ----
+        private const float DisplayBaseSize = 42f;
+        private static readonly Color BgForm = Color.FromArgb(0x20, 0x20, 0x20);
+        private static readonly Color BgDigit = Color.FromArgb(0x3B, 0x3B, 0x3B);
+        private static readonly Color BgOperator = Color.FromArgb(0x32, 0x32, 0x32);
+        private static readonly Color BgFunction = Color.FromArgb(0x2D, 0x2D, 0x2D);
+        private static readonly Color BgEquals = Color.FromArgb(0x00, 0x67, 0xC0);
+        private static readonly Color BgDisabled = Color.FromArgb(0x2A, 0x2A, 0x2A);
+        private static readonly Color BgFlash = Color.FromArgb(0x5A, 0x8D, 0xC2);
+        private static readonly Color FgNormal = Color.White;
+        private static readonly Color FgHistory = Color.FromArgb(0x9A, 0x9A, 0x9A);
+
+        private readonly Dictionary<Button, Color> _baseColor = new Dictionary<Button, Color>();
+
         public frmMain()
         {
             InitializeComponent();
-            oldProgram.Text = "";
+            ApplyFonts();
+            ApplyTheme();
+            lblHistory.Text = "";
+            SetDisplay(_engine.Display);
         }
 
-        double inputsOld = 0;
-        double inputSum = 0;
-        string check = "";
-        string ejraAmalgar = "no";
-        bool checkAmalgarChenge = false;
-
-        
-
-        private void btnNum1_Click(object sender, EventArgs e)
+        // ---------------- core actions (shared by mouse clicks and keyboard) ----------------
+        private void DoDigit(char d)
         {
-            addition(lbltxt.Text, btnNum1.Text);
-        }
-
-        private void btnNum2_Click(object sender, EventArgs e)
-        {
-            addition(lbltxt.Text, btnNum2.Text);
-        }
-
-        private void btnNum3_Click(object sender, EventArgs e)
-        {
-            addition(lbltxt.Text, btnNum3.Text);
-        }
-
-        private void btnNum4_Click(object sender, EventArgs e)
-        {
-            addition(lbltxt.Text, btnNum4.Text);
-        }
-
-        private void btnNum5_Click(object sender, EventArgs e)
-        {
-            addition(lbltxt.Text, btnNum5.Text);
-        }
-
-        private void btnNum6_Click(object sender, EventArgs e)
-        {
-            addition(lbltxt.Text, btnNum6.Text);
-        }
-
-        private void btnNum7_Click(object sender, EventArgs e)
-        {
-            addition(lbltxt.Text, btnNum7.Text);
-        }
-
-        private void btnNum8_Click(object sender, EventArgs e)
-        {
-            addition(lbltxt.Text, btnNum8.Text);
-        }
-
-        private void btnNum9_Click(object sender, EventArgs e)
-        {
-            addition(lbltxt.Text, btnNum9.Text);
-        }
-
-        private void btnNum0_Click(object sender, EventArgs e)
-        {
-            addition(lbltxt.Text, btnNum0.Text);
-        }
-
-        private void btnDot_Click(object sender, EventArgs e)
-        {
-            addition(lbltxt.Text, btnDot.Text);
-        }
-
-        //addition is a function for reducing codes.
-
-        //First condition: Checks if the input is not zero and decimal point or if you pressed the equal button, the new value is just typed
-
-        //Second condition: If the value is zero and the decimal point is pressed, zero and decimal point are printed
-
-        //Third condition: If these are not present, two numbers are joined together, for example 23
-        private void addition(string init1 , string init2)
-        {
-            if (init1 == "0" && init2 != "." || ejraAmalgar == "ok")
+            if (_justEqualled)
             {
-                lbltxt.Text =  init2;
+                _expression = "";
+                _justEqualled = false;
             }
-            else if (init1 == "0" && init2 == ".")
+            _awaitingOperand = false;
+            _engine.PressDigit(d);
+            SetDisplay(_engine.Display);
+        }
+
+        private void DoDecimal()
+        {
+            if (_justEqualled)
             {
-                lbltxt.Text = "0" + init2;
+                _expression = "";
+                _justEqualled = false;
+            }
+            _awaitingOperand = false;
+            _engine.PressDecimal();
+            SetDisplay(_engine.Display);
+        }
+
+        private void DoOperator(CalcOp op, string symbol)
+        {
+            if (_justEqualled)
+            {
+                _expression = "";
+                _justEqualled = false;
+                _awaitingOperand = false;
+            }
+
+            string operand = lblDisplay.Text;
+            if (_awaitingOperand && _expression.Length > 0)
+            {
+                _expression = RemoveTrailingOperator(_expression) + symbol;
             }
             else
             {
-                lbltxt.Text = init1 + init2;
+                if (_expression.Length > 0)
+                    _expression += " ";
+                _expression += operand + " " + symbol;
             }
-            ejraAmalgar = "no";
 
-            checkAmalgarChenge = true;
+            _engine.PressOperator(op);
+            _awaitingOperand = true;
+            SetDisplay(_engine.Display);
+            lblHistory.Text = _expression;
         }
 
-
-
-        private void btnMosavi_Click(object sender, EventArgs e)
+        private void DoEquals()
         {
-            funcShowProgram("=", Convert.ToDouble(lbltxt.Text));
-
-            if(check == "+")
+            if (!_justEqualled)
             {
-                lbltxt.Text = "" + (inputSum + Convert.ToDouble(lbltxt.Text));
-            }
-            else if(check == "*"){
-                lbltxt.Text = "" + (inputSum * Convert.ToDouble(lbltxt.Text));
-            }
-            else if (check == "/")
-            {
-                lbltxt.Text = "" + (inputSum / Convert.ToDouble(lbltxt.Text));
-            }
-            else if (check == "-")
-            {
-                lbltxt.Text = "" + (inputSum - Convert.ToDouble(lbltxt.Text));
-            }
-
-            inputsOld = Convert.ToDouble(lbltxt.Text);
-            checkAmalgarChenge = true;
-            inputSum = 0;
-
-        }
-
-        private void btnPlus_Click(object sender, EventArgs e)
-        {
-            if (checkAmalgarChenge == true)
-            {
-                mohasebe("+");
-            }
-            funcShowProgram("+", inputsOld);
-            check = "+";
-        }
-
-        private void btnZarb_Click(object sender, EventArgs e)
-        {
-            if (checkAmalgarChenge == true)
-            {
-                mohasebe("*");
-            }
-            funcShowProgram("*", inputsOld);
-            check = "*";
-        }
-
-        private void btnTaghsim_Click(object sender, EventArgs e)
-        {
-            if (checkAmalgarChenge == true)
-            {
-                mohasebe("/");
-            }
-            funcShowProgram("/", inputsOld);
-            check = "/";
-        }
-
-        private void btnMenha_Click(object sender, EventArgs e)
-        {
-            if (checkAmalgarChenge == true)
-            {
-                mohasebe("-");
-            }
-            funcShowProgram("-", inputsOld);
-            check = "-";
-        }
-
-        private void mohasebe(string avalcheck)
-        {
-
-            inputsOld = Convert.ToDouble(lbltxt.Text);
-            if(check == "") { check = avalcheck; }
-            if (check == "+")
-            {
-                if (inputSum == 0)
-                {
-                    lbltxt.Text = "" + (inputsOld);
-                    inputSum = Convert.ToDouble(lbltxt.Text);
-                }
+                string operand = lblDisplay.Text;
+                if (_awaitingOperand && _expression.Length > 0)
+                    _expression = _expression + " " + operand + " =";
                 else
-                {
-                    lbltxt.Text = "" + (inputSum + Convert.ToDouble(lbltxt.Text));
-                    inputSum = Convert.ToDouble(lbltxt.Text);
-                }
+                    _expression = (_expression.Length > 0 ? _expression + " " : "") + operand + " =";
             }
-            else if (check == "*")
-            {
-                if (inputSum == 0)
-                {
-                    lbltxt.Text = "" + (inputsOld);
-                    inputSum = Convert.ToDouble(lbltxt.Text);
-                }
-                else
-                {
-                    lbltxt.Text = "" + (inputSum * Convert.ToDouble(lbltxt.Text));
-                    inputSum = Convert.ToDouble(lbltxt.Text);
-                }
-            }
-            else if (check == "/")
-            {
-                if (inputSum == 0)
-                {
-                    lbltxt.Text = "" + (inputsOld);
-                    inputSum = Convert.ToDouble(lbltxt.Text);
-                }
-                else
-                {
-                    lbltxt.Text = "" + (inputSum / Convert.ToDouble(lbltxt.Text));
-                    inputSum = Convert.ToDouble(lbltxt.Text);
-                }
-            }
-            else if (check == "-")
-            {
-                if (inputSum == 0)
-                {
-                    lbltxt.Text = "" + (inputsOld);
-                    inputSum = Convert.ToDouble(lbltxt.Text);
-                }
-                else
-                {
-                    lbltxt.Text = "" + (inputSum - Convert.ToDouble(lbltxt.Text));
-                    inputSum = Convert.ToDouble(lbltxt.Text);
-                }
-            }
+
+            _engine.PressEquals();
+            _awaitingOperand = false;
+            _justEqualled = true;
+            SetDisplay(_engine.Display);
+            lblHistory.Text = _expression;
         }
 
-        private void funcShowProgram(string amalgar,double inputsOlds)
+        private void DoClear()
         {
-            ejraAmalgar = "ok";
-
-            if (oldProgram.Text.Contains("=")) {
-                oldProgram.Text = "";
-            }
-
-            if(oldProgram.Text == "")
-            {
-                oldProgram.Text = inputsOld + " " + amalgar;
-            }
-            else if(checkAmalgarChenge == false)
-            {
-                oldProgram.Text = oldProgram.Text.Substring(0, oldProgram.Text.Length - 2);
-                oldProgram.Text = oldProgram.Text + " " + amalgar;
-            }
-            else
-            {
-                oldProgram.Text = oldProgram.Text + " " + inputsOlds + " " + amalgar ;
-            }
-
-
-
-            checkAmalgarChenge = false;
-
+            _engine.Clear();
+            _expression = "";
+            _awaitingOperand = false;
+            _justEqualled = false;
+            SetDisplay(_engine.Display);
+            lblHistory.Text = "";
         }
 
-        private void btnClr_Click(object sender, EventArgs e)
+        private void DoBackspace()
         {
-            oldProgram.Text = "";
-            inputsOld = 0;
-            inputSum = 0;
-            lbltxt.Text = "0";
+            if (_justEqualled)
+                return;
+            _engine.Backspace();
+            SetDisplay(_engine.Display);
         }
 
-        private void oldProgram_Click(object sender, EventArgs e)
+        private void DoNegate()
         {
-            MessageBox.Show("Log Save...");
+            _engine.Negate();
+            SetDisplay(_engine.Display);
         }
 
-        private void btnSave_Click(object sender, EventArgs e)
+        private static string RemoveTrailingOperator(string s)
         {
-            MessageBox.Show("Not Work");
+            int i = s.LastIndexOf(' ');
+            return i >= 0 ? s.Substring(0, i + 1) : s;
         }
 
-        private void btnDarsad_Click(object sender, EventArgs e)
-        {
-            MessageBox.Show("Not Work");
-        }
+        // ---------------- mouse handlers ----------------
+        private void btnDigit1_Click(object sender, EventArgs e) => DoDigit('1');
+        private void btnDigit2_Click(object sender, EventArgs e) => DoDigit('2');
+        private void btnDigit3_Click(object sender, EventArgs e) => DoDigit('3');
+        private void btnDigit4_Click(object sender, EventArgs e) => DoDigit('4');
+        private void btnDigit5_Click(object sender, EventArgs e) => DoDigit('5');
+        private void btnDigit6_Click(object sender, EventArgs e) => DoDigit('6');
+        private void btnDigit7_Click(object sender, EventArgs e) => DoDigit('7');
+        private void btnDigit8_Click(object sender, EventArgs e) => DoDigit('8');
+        private void btnDigit9_Click(object sender, EventArgs e) => DoDigit('9');
+        private void btnDigit0_Click(object sender, EventArgs e) => DoDigit('0');
+        private void btnDecimal_Click(object sender, EventArgs e) => DoDecimal();
+        private void btnEquals_Click(object sender, EventArgs e) => DoEquals();
+        private void btnAdd_Click(object sender, EventArgs e) => DoOperator(CalcOp.Add, "+");
+        private void btnSubtract_Click(object sender, EventArgs e) => DoOperator(CalcOp.Subtract, "\u2212");
+        private void btnMultiply_Click(object sender, EventArgs e) => DoOperator(CalcOp.Multiply, "\u00D7");
+        private void btnDivide_Click(object sender, EventArgs e) => DoOperator(CalcOp.Divide, "\u00F7");
+        private void btnClear_Click(object sender, EventArgs e) => DoClear();
 
-        private void btnMod_Click(object sender, EventArgs e)
-        {
-            MessageBox.Show("Not Work");
-        }
+        // Not implemented yet (deferred by user's decision) -> honestly disabled.
+        private void btnPercent_Click(object sender, EventArgs e) { }
+        private void btnMod_Click(object sender, EventArgs e) { }
+        private void btnSave_Click(object sender, EventArgs e) { }
 
-
-        //Console.WriteLine This value in the Visual Studio console prints the value we need, it is the best way to debug
-
-        //keyData specifies the buttons that were pressed
-
-        //PerformClick is the command to call the desired click
-
-        //animation is a function used to change the color
-
+        // ---------------- keyboard ----------------
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            Console.WriteLine(keyData);
+            // Let system shortcuts (Ctrl/Alt combos) through untouched.
+            if ((keyData & (Keys.Control | Keys.Alt)) != 0)
+                return base.ProcessCmdKey(ref msg, keyData);
 
-            if (keyData == (Keys.NumPad1))
+            Keys k = keyData & Keys.KeyCode;
+            bool shift = (keyData & Keys.Shift) == Keys.Shift;
+
+            switch (k)
             {
-                btnNum1.PerformClick();
-                animation(btnNum1);
-                return true;
-            }else if (keyData == (Keys.NumPad2))
-            {
-                btnNum2.PerformClick();
-                animation(btnNum2);
-                return true;
+                // digits: numpad and top row
+                case Keys.NumPad0: Press(btnDigit0, () => DoDigit('0')); return true;
+                case Keys.NumPad1: Press(btnDigit1, () => DoDigit('1')); return true;
+                case Keys.NumPad2: Press(btnDigit2, () => DoDigit('2')); return true;
+                case Keys.NumPad3: Press(btnDigit3, () => DoDigit('3')); return true;
+                case Keys.NumPad4: Press(btnDigit4, () => DoDigit('4')); return true;
+                case Keys.NumPad5: Press(btnDigit5, () => DoDigit('5')); return true;
+                case Keys.NumPad6: Press(btnDigit6, () => DoDigit('6')); return true;
+                case Keys.NumPad7: Press(btnDigit7, () => DoDigit('7')); return true;
+                case Keys.NumPad8: Press(btnDigit8, () => DoDigit('8')); return true;
+                case Keys.NumPad9: Press(btnDigit9, () => DoDigit('9')); return true;
+                case Keys.D0: Press(btnDigit0, () => DoDigit('0')); return true;
+                case Keys.D1: Press(btnDigit1, () => DoDigit('1')); return true;
+                case Keys.D2: Press(btnDigit2, () => DoDigit('2')); return true;
+                case Keys.D3: Press(btnDigit3, () => DoDigit('3')); return true;
+                case Keys.D4: Press(btnDigit4, () => DoDigit('4')); return true;
+                case Keys.D5: Press(btnDigit5, () => DoDigit('5')); return true;
+                case Keys.D6: Press(btnDigit6, () => DoDigit('6')); return true;
+                case Keys.D7: Press(btnDigit7, () => DoDigit('7')); return true;
+                case Keys.D9: Press(btnDigit9, () => DoDigit('9')); return true;
+                // top-row "8" is "*" when Shift is held
+                case Keys.D8:
+                    if (shift) Press(btnMultiply, () => DoOperator(CalcOp.Multiply, "\u00D7"));
+                    else Press(btnDigit8, () => DoDigit('8'));
+                    return true;
+
+                // decimal point
+                case Keys.Decimal: Press(btnDecimal, DoDecimal); return true;
+                case Keys.OemPeriod: Press(btnDecimal, DoDecimal); return true;
+
+                // operators
+                case Keys.Add: Press(btnAdd, () => DoOperator(CalcOp.Add, "+")); return true;
+                // top-row: "=" (no shift) -> equals, "+" (shift) -> add
+                case Keys.Oemplus:
+                    if (shift) Press(btnAdd, () => DoOperator(CalcOp.Add, "+"));
+                    else Press(btnEquals, DoEquals);
+                    return true;
+                case Keys.Subtract: Press(btnSubtract, () => DoOperator(CalcOp.Subtract, "\u2212")); return true;
+                case Keys.OemMinus: Press(btnSubtract, () => DoOperator(CalcOp.Subtract, "\u2212")); return true;
+                case Keys.Multiply: Press(btnMultiply, () => DoOperator(CalcOp.Multiply, "\u00D7")); return true;
+                case Keys.Divide: Press(btnDivide, () => DoOperator(CalcOp.Divide, "\u00F7")); return true;
+                case Keys.OemQuestion: Press(btnDivide, () => DoOperator(CalcOp.Divide, "\u00F7")); return true;
+
+                // equals / clear / edit
+                case Keys.Return: Press(btnEquals, DoEquals); return true;
+                case Keys.Escape: Press(btnClear, DoClear); return true;
+                case Keys.Back: DoBackspace(); return true;
+                case Keys.F9: DoNegate(); return true;
+
+                default: return base.ProcessCmdKey(ref msg, keyData);
             }
-            else if (keyData == (Keys.NumPad3))
-            {
-                btnNum3.PerformClick();
-                animation(btnNum3);
-                return true;
-            }
-            else if (keyData == (Keys.NumPad4))
-            {
-                btnNum4.PerformClick();
-                animation(btnNum4);
-                return true;
-            }
-            else if (keyData == (Keys.NumPad5))
-            {
-                btnNum5.PerformClick();
-                animation(btnNum5);
-                return true;
-            }
-            else if (keyData == (Keys.NumPad6))
-            {
-                btnNum6.PerformClick();
-                animation(btnNum6);
-                return true;
-            }
-            else if (keyData == (Keys.NumPad7))
-            {
-                btnNum7.PerformClick();
-                animation(btnNum7);
-                return true;
-            }
-            else if (keyData == (Keys.NumPad8))
-            {
-                btnNum8.PerformClick();
-                animation(btnNum8);
-                return true;
-            }
-            else if (keyData == (Keys.NumPad9))
-            {
-                btnNum9.PerformClick();
-                animation(btnNum9);
-                return true;
-            }
-            else if (keyData == (Keys.NumPad0))
-            {
-                btnNum0.PerformClick();
-                animation(btnNum0);
-                return true;
-            }
-            else if (keyData == (Keys.Subtract))
-            {
-                btnMenha.PerformClick();
-                animation(btnMenha);
-                return true;
-            }
-            else if (keyData == (Keys.Add))
-            {
-                btnPlus.PerformClick();
-                animation(btnPlus);
-                return true;
-            }
-            else if (keyData == (Keys.Return))
-            {
-                btnMosavi.PerformClick();
-                animation(btnMosavi);
-                return true;
-            }
-            else if (keyData == (Keys.Decimal))
-            {
-                btnDot.PerformClick();
-                animation(btnDot);
-                return true;
-            }
-            else if (keyData == (Keys.Multiply))
-            {
-                btnZarb.PerformClick();
-                animation(btnZarb);
-                return true;
-            }
-            else if (keyData == (Keys.Divide))
-            {
-                btnTaghsim.PerformClick();
-                animation(btnTaghsim);
-                return true;
-            }
-            return base.ProcessCmdKey(ref msg, keyData);
         }
 
-        private void animation(Button btn)
+        // Runs an action and gives a brief, non-blocking color flash on the button.
+        private void Press(Button b, Action action)
         {
-            Color save = btn.BackColor;
-            btn.BackColor = Color.BlueViolet;
-            Task.Delay(300).Wait();
-            btn.BackColor = save;
+            action();
+            Flash(b);
         }
 
-        private void btnNum1_KeyDown(object sender, KeyEventArgs e)
+        private void Flash(Button b)
         {
+            if (b == null || !b.Enabled || !_baseColor.ContainsKey(b))
+                return;
 
+            b.BackColor = BgFlash;
+            Timer t = new Timer { Interval = 110 };
+            t.Tick += (s, e) =>
+            {
+                b.BackColor = _baseColor[b];
+                t.Stop();
+                t.Dispose();
+            };
+            t.Start();
         }
 
-        private void frmMain_Load(object sender, EventArgs e)
+        // ---------------- display rendering ----------------
+        private void SetDisplay(string value)
         {
+            lblDisplay.Text = value;
+            AutoFitDisplay();
+        }
 
+        private void AutoFitDisplay()
+        {
+            if (lblDisplay.ClientSize.Width <= 0 || string.IsNullOrEmpty(lblDisplay.Text))
+                return;
+
+            float size = DisplayBaseSize;
+            string text = lblDisplay.Text;
+            while (size > 12f)
+            {
+                using (Font f = new Font(lblDisplay.Font.FontFamily, size, lblDisplay.Font.Style, lblDisplay.Font.Unit))
+                {
+                    Size measured = TextRenderer.MeasureText(text, f);
+                    if (measured.Width <= lblDisplay.ClientSize.Width - 4)
+                        break;
+                }
+                size -= 1f;
+            }
+
+            if (Math.Abs(lblDisplay.Font.Size - size) > 0.01f)
+            {
+                Font old = lblDisplay.Font;
+                lblDisplay.Font = new Font(old.FontFamily, size, old.Style, old.Unit);
+                old.Dispose();
+            }
+        }
+
+        // ---------------- theming ----------------
+        private void ApplyFonts()
+        {
+            lblDisplay.Font = new Font("Segoe UI", DisplayBaseSize, FontStyle.Regular, GraphicsUnit.Point);
+            lblHistory.Font = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Point);
+            foreach (Control c in buttonPanel.Controls)
+            {
+                c.Font = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Point);
+            }
+        }
+
+        private void ApplyTheme()
+        {
+            BackColor = BgForm;
+            ForeColor = FgNormal;
+            root.BackColor = Color.Transparent;
+            displayPanel.BackColor = Color.Transparent;
+            buttonPanel.BackColor = Color.Transparent;
+
+            lblDisplay.ForeColor = FgNormal;
+            lblDisplay.BackColor = Color.Transparent;
+            lblHistory.ForeColor = FgHistory;
+            lblHistory.BackColor = Color.Transparent;
+
+            HashSet<Button> digits = new HashSet<Button>
+            {
+                btnDigit0, btnDigit1, btnDigit2, btnDigit3, btnDigit4,
+                btnDigit5, btnDigit6, btnDigit7, btnDigit8, btnDigit9, btnDecimal
+            };
+            HashSet<Button> operators = new HashSet<Button> { btnAdd, btnSubtract, btnMultiply, btnDivide };
+
+            foreach (Control c in buttonPanel.Controls)
+            {
+                if (!(c is Button b))
+                    continue;
+
+                b.FlatStyle = FlatStyle.Flat;
+                b.FlatAppearance.BorderSize = 0;
+                b.TabStop = false;
+
+                Color bg;
+                if (b == btnEquals) bg = BgEquals;
+                else if (operators.Contains(b)) bg = BgOperator;
+                else if (digits.Contains(b)) bg = BgDigit;
+                else bg = BgFunction; // MOD, %, S, C
+
+                b.BackColor = bg;
+                b.ForeColor = FgNormal;
+                b.FlatAppearance.MouseOverBackColor = Lighten(bg, 18);
+                b.FlatAppearance.MouseDownBackColor = Lighten(bg, 30);
+
+                bool disabled = (b == btnMod || b == btnPercent || b == btnSave);
+                if (disabled)
+                {
+                    b.BackColor = BgDisabled;
+                    b.Enabled = false;
+                    b.Cursor = Cursors.Default;
+                }
+                else
+                {
+                    _baseColor[b] = bg;
+                    b.Cursor = Cursors.Hand;
+                }
+
+                EventHandler round = (s, e) => RoundControl(b, 10);
+                b.SizeChanged += round;
+                RoundControl(b, 10);
+            }
+
+            lblDisplay.SizeChanged += (s, e) => AutoFitDisplay();
+        }
+
+        private static Color Lighten(Color c, int amount)
+        {
+            return Color.FromArgb(
+                c.A,
+                Math.Min(255, c.R + amount),
+                Math.Min(255, c.G + amount),
+                Math.Min(255, c.B + amount));
+        }
+
+        private static void RoundControl(Control c, int radius)
+        {
+            if (c.Width <= 0 || c.Height <= 0)
+                return;
+
+            int d = radius * 2;
+            if (d > c.Width) d = c.Width;
+            if (d > c.Height) d = c.Height;
+
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                path.AddArc(0, 0, d, d, 180, 90);
+                path.AddArc(c.Width - d, 0, d, d, 270, 90);
+                path.AddArc(c.Width - d, c.Height - d, d, d, 0, 90);
+                path.AddArc(0, c.Height - d, d, d, 90, 90);
+                path.CloseFigure();
+                Region old = c.Region;
+                c.Region = new Region(path);
+                if (old != null) old.Dispose();
+            }
         }
     }
 }

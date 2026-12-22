@@ -5,6 +5,10 @@ VisualStudioVersion = 15.0.28307.1169
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WindowsFormsApp1", "WindowsFormsApp1\WindowsFormsApp1.csproj", "{BCA004A4-AEA4-4637-9EAD-B9457C01E5BF}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CalcCore", "CalcCore\CalcCore.csproj", "{EF35A4C2-DF00-4897-9768-CD6DD7AE1795}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CalcCore.Tests", "CalcCore.Tests\CalcCore.Tests.csproj", "{AB840554-259A-4E31-9B4E-7D00D6232855}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +19,14 @@ Global
 		{BCA004A4-AEA4-4637-9EAD-B9457C01E5BF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BCA004A4-AEA4-4637-9EAD-B9457C01E5BF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{BCA004A4-AEA4-4637-9EAD-B9457C01E5BF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EF35A4C2-DF00-4897-9768-CD6DD7AE1795}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EF35A4C2-DF00-4897-9768-CD6DD7AE1795}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EF35A4C2-DF00-4897-9768-CD6DD7AE1795}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EF35A4C2-DF00-4897-9768-CD6DD7AE1795}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AB840554-259A-4E31-9B4E-7D00D6232855}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AB840554-259A-4E31-9B4E-7D00D6232855}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AB840554-259A-4E31-9B4E-7D00D6232855}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AB840554-259A-4E31-9B4E-7D00D6232855}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
