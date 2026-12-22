@@ -71,6 +71,14 @@ namespace CalcCore
             {
                 Display = d.ToString(CultureInfo.InvariantCulture);
                 _startNewEntry = false;
+                // A genuinely new number started after a completed calculation
+                // (no pending operator): invalidate the previous repeat-equals state
+                // so the new entry is independent.
+                if (_pending == CalcOp.None)
+                {
+                    _lastOp = CalcOp.None;
+                    _lastOperand = 0;
+                }
                 return;
             }
 
@@ -91,6 +99,11 @@ namespace CalcCore
             {
                 Display = "0" + DecimalSep;
                 _startNewEntry = false;
+                if (_pending == CalcOp.None)
+                {
+                    _lastOp = CalcOp.None;
+                    _lastOperand = 0;
+                }
                 return;
             }
 

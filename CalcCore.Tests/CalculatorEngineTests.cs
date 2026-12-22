@@ -306,13 +306,87 @@ namespace CalcCore.Tests
         }
 
         [Fact]
-        public void Recall_ThenOperator_UsesValue()
+        public void Recall_ThenOperator_UsesResult()
         {
             var e = new CalculatorEngine();
             e.Recall("10");
             e.PressOperator(CalcOp.Multiply);
             Type(e, "5"); e.PressEquals();
             Assert.Equal("50", e.Display);
+        }
+
+        // ---- Fix 1 regression: a new number after Equals must start an independent calc ----
+        [Fact]
+        public void EqualsAfterNewDigit_StartsIndependent()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "2"); e.PressOperator(CalcOp.Add);
+            Type(e, "3"); e.PressEquals();
+            Assert.Equal("5", e.Display);
+            Type(e, "7"); e.PressEquals();
+            Assert.Equal("7", e.Display); // must NOT reuse the previous "+ 3"
+        }
+
+        [Fact]
+        public void EqualsAfterNewDigit_RepeatedEquals()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "2"); e.PressOperator(CalcOp.Add);
+            Type(e, "3"); e.PressEquals();          // 5
+            Type(e, "7"); e.PressEquals();          // 7
+            e.PressEquals();                        // still 7 (no operation to repeat)
+            Assert.Equal("7", e.Display);
+        }
+
+        [Fact]
+        public void EqualsWithoutNewInput_RepeatsLastOperation()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "2"); e.PressOperator(CalcOp.Add);
+            Type(e, "3"); e.PressEquals();          // 5
+            e.PressEquals();                        // 5 + 3 = 8
+            Assert.Equal("8", e.Display);
+        }
+
+        [Fact]
+        public void EqualsAfterNewDecimal_StartsIndependent()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "2"); e.PressOperator(CalcOp.Add);
+            Type(e, "3"); e.PressEquals();          // 5
+            Type(e, "1.5"); e.PressEquals();        // 1.5 (independent)
+            Assert.Equal("1.5", e.Display);
+        }
+
+        [Fact]
+        public void EqualsThenNegate()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "2"); e.PressOperator(CalcOp.Add);
+            Type(e, "3"); e.PressEquals();          // 5
+            e.Negate();
+            Assert.Equal("-5", e.Display);
+        }
+
+        [Fact]
+        public void EqualsThenPercent()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "2"); e.PressOperator(CalcOp.Add);
+            Type(e, "3"); e.PressEquals();          // 5
+            e.Percent();
+            Assert.Equal("0.05", e.Display);
+        }
+
+        [Fact]
+        public void EqualsThenNewOperator_StartsIndependent()
+        {
+            var e = new CalculatorEngine();
+            Type(e, "2"); e.PressOperator(CalcOp.Add);
+            Type(e, "3"); e.PressEquals();          // 5
+            e.PressOperator(CalcOp.Multiply);
+            Type(e, "4"); e.PressEquals();          // 5 * 4 = 20
+            Assert.Equal("20", e.Display);
         }
     }
 }
